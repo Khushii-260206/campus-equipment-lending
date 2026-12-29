@@ -1,0 +1,28 @@
+@base = http://localhost:8080
+
+### Create a desk
+POST {{base}}/api/profiles
+Content-Type: application/json
+
+{"name": "Robotics Desk", "email": "robotics@example.test", "description": "Robot kits and tools", "tags": ["robotics"]}
+
+### Create a listing for desk 1
+POST {{base}}/api/listings
+Content-Type: application/json
+
+{"name": "Soldering station 2", "description": "Station with stand and spare tips", "tags": ["tools"], "ownerId": 1}
+
+### List desks
+GET {{base}}/api/profiles
+
+### Search listings by tag
+GET {{base}}/api/listings/search?tag=TOOLS
+
+### Listings of one desk
+GET {{base}}/api/listings/by-owner/1
+
+### Change one field
+PATCH {{base}}/api/listings/1
+Content-Type: application/json
+
+{"description": "Station with stand"}
