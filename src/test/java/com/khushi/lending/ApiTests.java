@@ -1,5 +1,6 @@
 package com.khushi.lending;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,7 +43,8 @@ class ApiTests {
 
     @Test
     void rejectsInvalidInput() throws Exception {
-        send(post("/api/profiles"), profile("not-an-email", "[]")).andExpect(status().isBadRequest());
+        send(post("/api/profiles"), profile("not-an-email", "[]"))
+                .andExpect(jsonPath("$.errors.email").exists()).andExpect(status().isBadRequest());
         mvc.perform(get("/api/profiles/search").param("tag", " ")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/listings/search")).andExpect(status().isBadRequest());
     }
@@ -51,19 +53,87 @@ class ApiTests {
     void searchMatchesWholeTagsOnly() throws Exception {
         send(post("/api/profiles"), profile(randomEmail(), "[\"robotics\"]")).andExpect(status().isCreated());
         mvc.perform(get("/api/profiles/search").param("tag", "ROBOTICS"))
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1));
         mvc.perform(get("/api/profiles/search").param("tag", "robot"))
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.content.length()").value(0));
     }
 
     @Test
-    void patchKeepsFieldsThatAreNullOrMissing() throws Exception {
+    void patchKeepsMissingFieldsAndRejectsNull() throws Exception {
         int id = createProfile();
-        send(patch("/api/profiles/" + id), "{\"name\":null,\"description\":\"Updated\"}")
+        send(patch("/api/profiles/" + id), "{\"description\":\"Updated\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Desk"))
                 .andExpect(jsonPath("$.description").value("Updated"));
+        send(patch("/api/profiles/" + id), "{}").andExpect(status().isOk());
+        for (String field : new String[] {"name", "email", "description", "tags"}) {
+            send(patch("/api/profiles/" + id), "{\"" + field + "\":null}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors." + field).value("must not be null"));
+        }
         send(patch("/api/profiles/" + id), "{\"name\":\"  \"}").andExpect(status().isBadRequest());
+        send(patch("/api/profiles/" + id), "{\"tags\":[]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tags.length()").value(0));
+    }
+
+    @Test
+    void measuresTextAfterTrimming() throws Exception {
+        int id = createProfile();
+        send(patch("/api/profiles/" + id), "{\"name\":\"  a  \"}").andExpect(status().isBadRequest());
+        send(patch("/api/profiles/" + id), "{\"name\":\"  AV  \"}").andExpect(jsonPath("$.name").value("AV"));
+        send(patch("/api/profiles/" + id), "{\"name\":\"" + "a".repeat(101) + "\"}")
+                .andExpect(status().isBadRequest());
+        send(patch("/api/profiles/" + id), "{\"tags\":[\"" + "a".repeat(41) + "\"]}")
+                .andExpect(status().isBadRequest());
+        send(patch("/api/profiles/" + id), "{\"tags\":[null]}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void paginatesById() throws Exception {
+        String tag = UUID.randomUUID().toString().substring(0, 20);
+        for (int i = 0; i < 3; i++) {
+            send(post("/api/profiles"), profile(randomEmail(), "[\"" + tag + "\"]")).andExpect(status().isCreated());
+        }
+        mvc.perform(get("/api/profiles/search").param("tag", tag).param("size", "2").param("page", "1"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(true));
+        mvc.perform(get("/api/profiles/search").param("tag", "nothing").param("page", "3"))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
+    void rejectsBadPageSizeAndIds() throws Exception {
+        for (String url : new String[] {"/api/profiles?page=-1", "/api/listings?size=0", "/api/listings?size=101",
+                "/api/listings?page=2147483647&size=100", "/api/profiles/0", "/api/profiles/abc",
+                "/api/listings/by-owner/-1", "/api/profiles/search?tag=" + "a".repeat(41)}) {
+            mvc.perform(get(url)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.errors").isNotEmpty());
+        }
+        send(put("/api/listings/0"), "{\"name\":\"x\",\"description\":\"Camera kit\",\"tags\":[],\"ownerId\":1}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.id").exists())
+                .andExpect(jsonPath("$.errors.name").exists());
+        send(post("/api/listings"), listing(0)).andExpect(status().isBadRequest());
+        send(patch("/api/listings/1"), "{\"ownerId\":1.5}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reportsRequestErrorsInTheSameShape() throws Exception {
+        send(post("/api/profiles"), "{\"name\":").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.path").value("/api/profiles"));
+        mvc.perform(delete("/api/profiles")).andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405));
+        mvc.perform(post("/api/profiles").contentType(MediaType.TEXT_PLAIN).content("hi"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415));
+        mvc.perform(get("/api/nope")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errors").isEmpty());
     }
 
     @Test
@@ -73,7 +143,7 @@ class ApiTests {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.id");
 
-        mvc.perform(get("/api/listings/by-owner/" + owner)).andExpect(jsonPath("$[0].id").value(id));
+        mvc.perform(get("/api/listings/by-owner/" + owner)).andExpect(jsonPath("$.content[0].id").value(id));
         send(put("/api/listings/" + id), listing(owner)).andExpect(status().isOk());
         send(patch("/api/listings/" + id), "{\"name\":\"Renamed\"}")
                 .andExpect(jsonPath("$.name").value("Renamed"))

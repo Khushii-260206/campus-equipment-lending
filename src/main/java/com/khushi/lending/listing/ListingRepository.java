@@ -1,11 +1,12 @@
 package com.khushi.lending.listing;
 
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ListingRepository extends JpaRepository<Listing, Long> {
 
-    List<Listing> findByTagsContainingOrderById(String tag);
+    Page<Listing> findByTagsContaining(String tag, Pageable pageable);
 
-    List<Listing> findByOwnerIdOrderById(Long ownerId);
+    Page<Listing> findByOwnerId(Long ownerId, Pageable pageable);
 }

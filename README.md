@@ -40,12 +40,52 @@ On Windows use `mvnw.cmd`. Run the tests with `./mvnw test`; they need no databa
 | GET | `/api/listings/search?tag=camera` | Find listings by tag |
 | GET | `/api/listings/by-owner/{ownerId}` | Listings of one desk |
 
-Creating returns 201 and other successful calls return 200. Invalid input returns 400, a missing record or owner 404, and an email already in use 409.
+Creating returns 201 and other successful calls return 200.
 
-Sample calls are in [requests.http](requests.http).
+Sample calls, each with its expected status, are in [requests.http](requests.http).
+
+## Validation
+
+Text is trimmed before it is measured.
+
+| Field | Rule |
+|---|---|
+| `name` | 2 to 100 characters |
+| `email` | Valid address, at most 254 characters, unique in any case |
+| `description` | 5 to 1000 characters |
+| `tags` | Required, 0 to 10 tags of 1 to 40 characters |
+| `ownerId` | Positive whole number of an existing desk |
+| Path IDs | Positive whole number |
+| `tag` in a search | 1 to 40 characters |
+
+## Pagination
+
+Both list routes, both searches and `by-owner` take `page` (default 0) and `size` (default 10, from 1 to 100). Results are sorted by ID and paged by the database.
+
+```json
+{"content":[],"page":1,"size":5,"totalElements":1,"totalPages":1,"first":false,"last":true}
+```
+
+A page past the end has empty `content`. When nothing matches, `first` and `last` are both true.
+
+## Errors
+
+Every error has the same four fields. `errors` names the fields or parameters at fault and is `{}` when there are none.
+
+```json
+{"status":400,"message":"Validation failed","path":"/api/listings/0","errors":{"id":"must be greater than 0","name":"size must be between 2 and 100"}}
+```
+
+| Status | When |
+|---|---|
+| 400 | Invalid field or parameter, broken JSON, explicit null in PATCH |
+| 404 | Unknown desk, listing, owner or URL |
+| 405, 415 | Wrong method, wrong content type |
+| 409 | Email already in use |
+| 500 | Unexpected error, reported only as "Internal server error" |
 
 ## Behaviour
 
 - Tags are trimmed, lowercased and de-duplicated. Search matches a whole tag in any case.
 - Emails are stored in lowercase, and a database constraint keeps them unique.
-- In PATCH, a missing or `null` field is left unchanged.
+- In PATCH, a missing field is left unchanged, an explicit `null` is rejected and `"tags": []` clears the tags.

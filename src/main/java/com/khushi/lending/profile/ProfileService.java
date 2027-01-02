@@ -1,11 +1,11 @@
 package com.khushi.lending.profile;
 
 import com.khushi.lending.common.Errors;
+import com.khushi.lending.common.PageResponse;
+import com.khushi.lending.common.Paging;
 import com.khushi.lending.common.Tags;
-import java.util.List;
 import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,17 +29,17 @@ public class ProfileService {
 
     public ProfileResponse patch(Long id, ProfilePatchRequest request) {
         Profile profile = find(id);
-        if (request.name() != null) {
-            profile.setName(request.name().strip());
+        if (request.getName() != null) {
+            profile.setName(request.getName());
         }
-        if (request.email() != null) {
-            profile.setEmail(normalizeEmail(request.email()));
+        if (request.getEmail() != null) {
+            profile.setEmail(normalizeEmail(request.getEmail()));
         }
-        if (request.description() != null) {
-            profile.setDescription(request.description().strip());
+        if (request.getDescription() != null) {
+            profile.setDescription(request.getDescription());
         }
-        if (request.tags() != null) {
-            profile.setTags(Tags.normalize(request.tags()));
+        if (request.getTags() != null) {
+            profile.setTags(Tags.normalize(request.getTags()));
         }
         return save(profile);
     }
@@ -50,21 +50,20 @@ public class ProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProfileResponse> list() {
-        return profiles.findAll(Sort.by("id")).stream().map(ProfileResponse::from).toList();
+    public PageResponse<ProfileResponse> list(int page, int size) {
+        return PageResponse.from(profiles.findAll(Paging.byId(page, size)), ProfileResponse::from);
     }
 
     @Transactional(readOnly = true)
-    public List<ProfileResponse> search(String tag) {
-        return profiles.findByTagsContainingOrderById(Tags.searchTerm(tag)).stream()
-                .map(ProfileResponse::from)
-                .toList();
+    public PageResponse<ProfileResponse> search(String tag, int page, int size) {
+        return PageResponse.from(profiles.findByTagsContaining(Tags.searchTerm(tag), Paging.byId(page, size)),
+                ProfileResponse::from);
     }
 
     private ProfileResponse apply(Profile profile, ProfileRequest request) {
-        profile.setName(request.name().strip());
+        profile.setName(request.name());
         profile.setEmail(normalizeEmail(request.email()));
-        profile.setDescription(request.description().strip());
+        profile.setDescription(request.description());
         profile.setTags(Tags.normalize(request.tags()));
         return save(profile);
     }
@@ -74,7 +73,7 @@ public class ProfileService {
         try {
             return ProfileResponse.from(profiles.saveAndFlush(profile));
         } catch (DataIntegrityViolationException e) {
-            throw Errors.conflict("email is already in use");
+            throw Errors.conflict("email", "is already in use");
         }
     }
 
@@ -84,6 +83,6 @@ public class ProfileService {
 
     // Stored in lowercase so the unique constraint ignores case.
     private static String normalizeEmail(String email) {
-        return email.strip().toLowerCase(Locale.ROOT);
+        return email.toLowerCase(Locale.ROOT);
     }
 }

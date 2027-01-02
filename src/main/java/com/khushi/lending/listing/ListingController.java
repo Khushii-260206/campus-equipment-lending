@@ -1,7 +1,10 @@
 package com.khushi.lending.listing;
 
+import com.khushi.lending.common.PageResponse;
 import jakarta.validation.Valid;
-import java.util.List;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -31,32 +34,37 @@ public class ListingController {
     }
 
     @GetMapping
-    public List<ListingResponse> list() {
-        return service.list();
+    public PageResponse<ListingResponse> list(@RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+        return service.list(page, size);
     }
 
     @GetMapping("/search")
-    public List<ListingResponse> search(@RequestParam String tag) {
-        return service.search(tag);
+    public PageResponse<ListingResponse> search(@RequestParam String tag,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+        return service.search(tag, page, size);
     }
 
     @GetMapping("/by-owner/{ownerId}")
-    public List<ListingResponse> byOwner(@PathVariable Long ownerId) {
-        return service.byOwner(ownerId);
+    public PageResponse<ListingResponse> byOwner(@PathVariable @Positive Long ownerId,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+        return service.byOwner(ownerId, page, size);
     }
 
     @GetMapping("/{id}")
-    public ListingResponse get(@PathVariable Long id) {
+    public ListingResponse get(@PathVariable @Positive Long id) {
         return service.get(id);
     }
 
     @PutMapping("/{id}")
-    public ListingResponse replace(@PathVariable Long id, @Valid @RequestBody ListingRequest request) {
+    public ListingResponse replace(@PathVariable @Positive Long id, @Valid @RequestBody ListingRequest request) {
         return service.replace(id, request);
     }
 
     @PatchMapping("/{id}")
-    public ListingResponse patch(@PathVariable Long id, @Valid @RequestBody ListingPatchRequest request) {
+    public ListingResponse patch(@PathVariable @Positive Long id, @Valid @RequestBody ListingPatchRequest request) {
         return service.patch(id, request);
     }
 }

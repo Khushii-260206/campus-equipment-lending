@@ -1,28 +1,144 @@
 @base = http://localhost:8080
 
-### Create a desk
+# Run top to bottom on an empty database. The number in brackets is the expected status.
+
+### Create a desk (201)
 POST {{base}}/api/profiles
 Content-Type: application/json
 
 {"name": "Robotics Desk", "email": "robotics@example.test", "description": "Robot kits and tools", "tags": ["robotics"]}
 
-### Create a listing for desk 1
+### Create a listing for desk 1 (201)
 POST {{base}}/api/listings
 Content-Type: application/json
 
 {"name": "Soldering station 2", "description": "Station with stand and spare tips", "tags": ["tools"], "ownerId": 1}
 
-### List desks
+### List desks (200)
 GET {{base}}/api/profiles
 
-### Search listings by tag
+### List listings, second page (200)
+GET {{base}}/api/listings?page=1&size=5
+
+### Get one desk (200)
+GET {{base}}/api/profiles/1
+
+### Get one listing (200)
+GET {{base}}/api/listings/1
+
+### Search desks by tag, any case (200)
+GET {{base}}/api/profiles/search?tag=ROBOTICS
+
+### Search listings by tag (200)
 GET {{base}}/api/listings/search?tag=TOOLS
 
-### Listings of one desk
+### Listings of one desk (200)
 GET {{base}}/api/listings/by-owner/1
 
-### Change one field
+### Replace a desk (200)
+PUT {{base}}/api/profiles/1
+Content-Type: application/json
+
+{"name": "Robotics Desk", "email": "robotics@example.test", "description": "Robot kits, tools and parts", "tags": ["robotics"]}
+
+### Replace a listing (200)
+PUT {{base}}/api/listings/1
+Content-Type: application/json
+
+{"name": "Soldering station 2", "description": "Station with stand and spare tips", "tags": ["tools", "solder"], "ownerId": 1}
+
+### Change one field of a desk (200)
+PATCH {{base}}/api/profiles/1
+Content-Type: application/json
+
+{"description": "Robot kits and tools"}
+
+### Change one field of a listing (200)
 PATCH {{base}}/api/listings/1
 Content-Type: application/json
 
 {"description": "Station with stand"}
+
+### Change nothing (200)
+PATCH {{base}}/api/listings/1
+Content-Type: application/json
+
+{}
+
+### Clear the tags (200)
+PATCH {{base}}/api/listings/1
+Content-Type: application/json
+
+{"tags": []}
+
+### Explicit null (400)
+PATCH {{base}}/api/profiles/1
+Content-Type: application/json
+
+{"name": null}
+
+### Invalid fields (400)
+POST {{base}}/api/profiles
+Content-Type: application/json
+
+{"name": "x", "email": "not-an-email", "description": "x"}
+
+### Broken JSON (400)
+POST {{base}}/api/profiles
+Content-Type: application/json
+
+{ "name":
+
+### Bad id and bad body together (400)
+PUT {{base}}/api/listings/0
+Content-Type: application/json
+
+{"name": "x", "description": "Station with stand and spare tips", "tags": ["tools"], "ownerId": 1}
+
+### Blank search term (400)
+GET {{base}}/api/profiles/search?tag=%20
+
+### Page below 0 (400)
+GET {{base}}/api/profiles?page=-1
+
+### Size above 100 (400)
+GET {{base}}/api/listings?size=101
+
+### Id is not a number (400)
+GET {{base}}/api/profiles/abc
+
+### Owner id is not a whole number (400)
+PATCH {{base}}/api/listings/1
+Content-Type: application/json
+
+{"ownerId": 1.5}
+
+### Missing desk (404)
+GET {{base}}/api/profiles/999
+
+### Listings of an unknown desk (404)
+GET {{base}}/api/listings/by-owner/999
+
+### Unknown owner (404)
+POST {{base}}/api/listings
+Content-Type: application/json
+
+{"name": "Soldering station 2", "description": "Station with stand and spare tips", "tags": ["tools"], "ownerId": 999}
+
+### Unknown URL (404)
+GET {{base}}/api/nope
+
+### Wrong method (405)
+DELETE {{base}}/api/profiles
+
+### Email already used (409)
+POST {{base}}/api/profiles
+Content-Type: application/json
+
+{"name": "Robotics Desk", "email": "ROBOTICS@example.test", "description": "Robot kits and tools", "tags": ["robotics"]}
+
+### Wrong content type (415)
+POST {{base}}/api/profiles
+Content-Type: text/plain
+
+hello

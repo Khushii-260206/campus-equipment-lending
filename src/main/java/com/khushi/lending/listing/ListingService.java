@@ -1,11 +1,11 @@
 package com.khushi.lending.listing;
 
 import com.khushi.lending.common.Errors;
+import com.khushi.lending.common.PageResponse;
+import com.khushi.lending.common.Paging;
 import com.khushi.lending.common.Tags;
 import com.khushi.lending.profile.Profile;
 import com.khushi.lending.profile.ProfileRepository;
-import java.util.List;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,17 +31,17 @@ public class ListingService {
 
     public ListingResponse patch(Long id, ListingPatchRequest request) {
         Listing listing = find(id);
-        if (request.name() != null) {
-            listing.setName(request.name().strip());
+        if (request.getName() != null) {
+            listing.setName(request.getName());
         }
-        if (request.description() != null) {
-            listing.setDescription(request.description().strip());
+        if (request.getDescription() != null) {
+            listing.setDescription(request.getDescription());
         }
-        if (request.tags() != null) {
-            listing.setTags(Tags.normalize(request.tags()));
+        if (request.getTags() != null) {
+            listing.setTags(Tags.normalize(request.getTags()));
         }
-        if (request.ownerId() != null) {
-            listing.setOwner(findOwner(request.ownerId()));
+        if (request.getOwnerId() != null) {
+            listing.setOwner(findOwner(request.getOwnerId()));
         }
         return ListingResponse.from(listing);
     }
@@ -52,25 +52,26 @@ public class ListingService {
     }
 
     @Transactional(readOnly = true)
-    public List<ListingResponse> list() {
-        return toResponses(listings.findAll(Sort.by("id")));
+    public PageResponse<ListingResponse> list(int page, int size) {
+        return PageResponse.from(listings.findAll(Paging.byId(page, size)), ListingResponse::from);
     }
 
     @Transactional(readOnly = true)
-    public List<ListingResponse> search(String tag) {
-        return toResponses(listings.findByTagsContainingOrderById(Tags.searchTerm(tag)));
+    public PageResponse<ListingResponse> search(String tag, int page, int size) {
+        return PageResponse.from(listings.findByTagsContaining(Tags.searchTerm(tag), Paging.byId(page, size)),
+                ListingResponse::from);
     }
 
     @Transactional(readOnly = true)
-    public List<ListingResponse> byOwner(Long ownerId) {
+    public PageResponse<ListingResponse> byOwner(Long ownerId, int page, int size) {
         findOwner(ownerId);
-        return toResponses(listings.findByOwnerIdOrderById(ownerId));
+        return PageResponse.from(listings.findByOwnerId(ownerId, Paging.byId(page, size)), ListingResponse::from);
     }
 
     private ListingResponse apply(Listing listing, ListingRequest request) {
         listing.setOwner(findOwner(request.ownerId()));
-        listing.setName(request.name().strip());
-        listing.setDescription(request.description().strip());
+        listing.setName(request.name());
+        listing.setDescription(request.description());
         listing.setTags(Tags.normalize(request.tags()));
         return ListingResponse.from(listings.save(listing));
     }
@@ -81,9 +82,5 @@ public class ListingService {
 
     private Profile findOwner(Long id) {
         return profiles.findById(id).orElseThrow(() -> Errors.notFound("Profile", id));
-    }
-
-    private static List<ListingResponse> toResponses(List<Listing> found) {
-        return found.stream().map(ListingResponse::from).toList();
     }
 }

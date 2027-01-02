@@ -1,7 +1,10 @@
 package com.khushi.lending.profile;
 
+import com.khushi.lending.common.PageResponse;
 import jakarta.validation.Valid;
-import java.util.List;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -31,27 +34,30 @@ public class ProfileController {
     }
 
     @GetMapping
-    public List<ProfileResponse> list() {
-        return service.list();
+    public PageResponse<ProfileResponse> list(@RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+        return service.list(page, size);
     }
 
     @GetMapping("/search")
-    public List<ProfileResponse> search(@RequestParam String tag) {
-        return service.search(tag);
+    public PageResponse<ProfileResponse> search(@RequestParam String tag,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+        return service.search(tag, page, size);
     }
 
     @GetMapping("/{id}")
-    public ProfileResponse get(@PathVariable Long id) {
+    public ProfileResponse get(@PathVariable @Positive Long id) {
         return service.get(id);
     }
 
     @PutMapping("/{id}")
-    public ProfileResponse replace(@PathVariable Long id, @Valid @RequestBody ProfileRequest request) {
+    public ProfileResponse replace(@PathVariable @Positive Long id, @Valid @RequestBody ProfileRequest request) {
         return service.replace(id, request);
     }
 
     @PatchMapping("/{id}")
-    public ProfileResponse patch(@PathVariable Long id, @Valid @RequestBody ProfilePatchRequest request) {
+    public ProfileResponse patch(@PathVariable @Positive Long id, @Valid @RequestBody ProfilePatchRequest request) {
         return service.patch(id, request);
     }
 }

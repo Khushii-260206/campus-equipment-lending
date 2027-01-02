@@ -20,11 +20,12 @@ public final class Tags {
         return result;
     }
 
-    /** Normalizes a search term, rejecting a blank one. */
+    /** Normalizes a search term, rejecting a blank or overlong one. */
     public static String searchTerm(String tag) {
-        if (tag.isBlank()) {
-            throw Errors.badRequest("tag must not be blank");
+        String term = normalize(tag);
+        if (term.isEmpty() || term.length() > 40) {
+            throw Errors.invalid("tag", "size must be between 1 and 40");
         }
-        return normalize(tag);
+        return term;
     }
 }
